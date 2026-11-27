@@ -78,12 +78,9 @@
     </head>
 
     <body class="bg-light">
-        <nav class="navbar navbar-dark bg-dark">
-            <div class="container">
-                <a href="index.php" class="navbar-brand">Online Store</a>
-                <a href="product-db.php" class="btn btn-outline-light">All products</a>
-            </div>
-        </nav>
+        <header>
+            <?php require_once __DIR__.'/includes/navbar.php'; ?>
+        </header>
         <main class="container py-5">
             <div class="row g-5">
                 <!-- PRODUCT IMAGE -->

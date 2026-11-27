@@ -5,6 +5,7 @@
 
     require_once './config/database.php';
     require_once './includes/functions.php';
+    require_once './includes/cart-functions.php';
 
     // Fetch products with their category names
     $sql = "
@@ -77,6 +78,9 @@
     </style>
 </head>
 <body>
+    <header>
+        <?php require_once __DIR__.'/includes/navbar.php'; ?>
+    </header>
     <main class="container py-5">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1>Our Products</h1>
