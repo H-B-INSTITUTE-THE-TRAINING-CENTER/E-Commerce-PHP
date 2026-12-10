@@ -235,172 +235,171 @@
                         'quantity' => $quantity,
                         'line_toal' => $lineTotal
                     ];
+                }
                     
-                    if (empty($orderItems)) {
-                        throw new DomainException("Your cart does not contain any avilable products.");
-                    }
-
-                    // ----------------------------------
-                    // 2. CALCULATE ORDER TOTAL
-                    // ----------------------------------
-
-                    $orderSubtotal = round($orderSubtotal,2);
-                    
-                    // Free shipping for this version.
-                    $shippingCharge = 0.00;
-
-                    // No additional order discount.
-                    $orderDiscount = 0.00;
-
-                    $toalAmount = round($orderSubtotal + $shippingCharge - $orderDiscount,2);
-
-                    // ----------------------------------
-                    // 3. GENERATE UNIQUE ORDER NUMBER
-                    // ----------------------------------
-
-                    $orderNumber = date('Ymd').strtoupper(bin2hex(random_bytes(5)));
-
-                    // ----------------------------------
-                    // 4. INSERT INTO ORDERS TABLE
-                    // ----------------------------------
-
-                    $orderStatement = mysqli_prepare(
-                        $conn,
-                        "INSERT INTO orders (
-                            order_number,
-                            customer_name,
-                            customer_email,
-                            customer_phone,
-                            shipping_address,
-                            shipping_city,
-                            shipping_state,
-                            shipping_pincode,
-                            subtotal,
-                            shipping_charge,
-                            discount,
-                            total_amount,
-                            payment_method,
-                            payment_status,
-                            order_status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                    );
-
-                    $paymentStatus = 'pending';
-                    $orderStatus = 'pending';
-
-                    mysqli_stmt_bind_param($orderStatement,
-                        "isssssssddddsss",
-                        $orderNumber,
-                        $name,
-                        $email,
-                        $phone,
-                        $address,
-                        $city,
-                        $state,
-                        $pincode,
-                        $subtotal,
-                        $shippingCharge,
-                        $orderDiscount,
-                        $toalAmount,
-                        $paymentMethod,
-                        $paymentStatus,
-                        $orderStatus
-                    );
-
-                    mysqli_stmt_execute($orderStatement);
-
-                    // Get newly created order ID.
-                    $orderId = mysqli_insert_id($conn);
-
-                    mysqli_stmt_close($orderStatement);
-
-                    // ----------------------------------
-                    // 5. INSERT INTO ORDER_ITEMS TABLE
-                    // ----------------------------------
-                    $itemStatement = mysqli_prepare(
-                        $conn,
-                        "INSERT INTO order_items(
-                            order_id,
-                            product_id,
-                            product_name,
-                            unit_price,
-                            quantity,
-                            line_total
-                        ) VALUES (?,?,?,?,?,?)"
-                    );
-
-                    foreach($orderItems as $item){
-                        $itemProductID = $item['product_id'];
-                        $itemName = $item['product_name'];
-                        $itemPrice = $item['unit_price'];
-                        $itemQuantity = $item['quantity'];
-                        $itemTotal = $item['line_toal'];
-
-                        mysqli_stmt_bind_param(
-                            $itemStatement,
-                            "iisdid",
-                            $orderId,
-                            $itemProductID,
-                            $itemName,
-                            $itemPrice,
-                            $itemQuantity,
-                            $itemTotal
-                        );
-
-                        mysqli_stmt_execute($itemStatement);
-                    }
-
-                    mysqli_stmt_close($itemStatement);
-
-                    // ----------------------------------
-                    // 6. UPDATE PRODUCT STOCK
-                    // ----------------------------------
-
-                    $stockStatement = mysqli_prepare(
-                        $conn,
-                        "UPDATE products
-                        SET stock = stock - ?
-                        WHERE id = ? AND status = 1 AND stock >= ?"
-                    );
-                    
-                    foreach($orderItems as $item){
-                        $itemQuantity = $item['quantity'];
-                        $itemProductID = $item['product_id'];
-
-                        mysqli_stmt_bind_param(
-                            $stockStatement,
-                            "iii",
-                            $itemQuantity,
-                            $itemProductID,
-                            $itemQuantity
-                        );
-
-                        mysqli_stmt_execute($stockStatement);
-                        // Ensure exactly one product was updated.
-                        if (mysqli_stmt_affected_rows($stockStatement) !== 1) {
-                            throw new DomainException("Stock could not be updated please try again.");
-                        }
-                    }
-                    mysqli_stmt_close($stockStatement);
-
-                    // ----------------------------------
-                    // 7. COMMIT TRANSACTION
-                    // ----------------------------------
-
-                    mysqli_commit($conn);
-
-                    // Clear cart only after successful commit.
-                    unset($_SESSION['cart']);
-
-                    // Store order number for confirmation page.
-                    $_SESSION['last_order_number'] = $orderNumber;
-
-                    // Redirect after successful order.
-                    header("Location: order-success.php");
-                    exit;
+                if (empty($orderItems)) {
+                    throw new DomainException("Your cart does not contain any avilable products.");
                 }
 
-            } catch (DomainException $e) {
+                // ----------------------------------
+                // 2. CALCULATE ORDER TOTAL
+                // ----------------------------------
+
+                $orderSubtotal = round($orderSubtotal,2);
+                
+                // Free shipping for this version.
+                $shippingCharge = 0.00;
+
+                // No additional order discount.
+                $orderDiscount = 0.00;
+
+                $totalAmount = round($orderSubtotal + $shippingCharge - $orderDiscount,2);
+
+                // ----------------------------------
+                // 3. GENERATE UNIQUE ORDER NUMBER
+                // ----------------------------------
+
+                $orderNumber = date('Ymd').strtoupper(bin2hex(random_bytes(5)));
+
+                // ----------------------------------
+                // 4. INSERT INTO ORDERS TABLE
+                // ----------------------------------
+
+                $orderStatement = mysqli_prepare(
+                    $conn,
+                    "INSERT INTO orders (
+                        order_number,
+                        customer_name,
+                        customer_email,
+                        customer_phone,
+                        shipping_address,
+                        shipping_city,
+                        shipping_state,
+                        shipping_pincode,
+                        subtotal,
+                        shipping_charge,
+                        discount,
+                        total_amount,
+                        payment_method,
+                        payment_status,
+                        order_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                );
+
+                $paymentStatus = 'pending';
+                $orderStatus = 'pending';
+
+                mysqli_stmt_bind_param($orderStatement,
+                    "ssssssssddddsss",
+                    $orderNumber,
+                    $name,
+                    $email,
+                    $phone,
+                    $address,
+                    $city,
+                    $state,
+                    $pincode,
+                    $subtotal,
+                    $shippingCharge,
+                    $orderDiscount,
+                    $totalAmount,
+                    $paymentMethod,
+                    $paymentStatus,
+                    $orderStatus
+                );
+
+                mysqli_stmt_execute($orderStatement);
+
+                // Get newly created order ID.
+                $orderId = mysqli_insert_id($conn);
+
+                mysqli_stmt_close($orderStatement);
+
+                // ----------------------------------
+                // 5. INSERT INTO ORDER_ITEMS TABLE
+                // ----------------------------------
+                $itemStatement = mysqli_prepare(
+                    $conn,
+                    "INSERT INTO order_items(
+                        order_id,
+                        product_id,
+                        product_name,
+                        unit_price,
+                        quantity,
+                        line_total
+                    ) VALUES (?,?,?,?,?,?)"
+                );
+
+                foreach($orderItems as $item){
+                    $itemProductID = $item['product_id'];
+                    $itemName = $item['product_name'];
+                    $itemPrice = $item['unit_price'];
+                    $itemQuantity = $item['quantity'];
+                    $itemTotal = $item['line_toal'];
+
+                    mysqli_stmt_bind_param(
+                        $itemStatement,
+                        "iisdid",
+                        $orderId,
+                        $itemProductID,
+                        $itemName,
+                        $itemPrice,
+                        $itemQuantity,
+                        $itemTotal
+                    );
+
+                    mysqli_stmt_execute($itemStatement);
+                }
+
+                mysqli_stmt_close($itemStatement);
+
+                // ----------------------------------
+                // 6. UPDATE PRODUCT STOCK
+                // ----------------------------------
+
+                $stockStatement = mysqli_prepare(
+                    $conn,
+                    "UPDATE products
+                    SET stock = stock - ?
+                    WHERE id = ? AND status = 1 AND stock >= ?"
+                );
+                
+                foreach($orderItems as $item){
+                    $itemQuantity = $item['quantity'];
+                    $itemProductID = $item['product_id'];
+
+                    mysqli_stmt_bind_param(
+                        $stockStatement,
+                        "iii",
+                        $itemQuantity,
+                        $itemProductID,
+                        $itemQuantity
+                    );
+
+                    mysqli_stmt_execute($stockStatement);
+                    // Ensure exactly one product was updated.
+                    if (mysqli_stmt_affected_rows($stockStatement) !== 1) {
+                        throw new DomainException("Stock could not be updated please try again.");
+                    }
+                }
+                mysqli_stmt_close($stockStatement);
+
+                // ----------------------------------
+                // 7. COMMIT TRANSACTION
+                // ----------------------------------
+
+                mysqli_commit($conn);
+
+                // Clear cart only after successful commit.
+                unset($_SESSION['cart']);
+
+                // Store order number for confirmation page.
+                $_SESSION['last_order_number'] = $orderNumber;
+
+                // Redirect after successful order.
+                header("Location: order-success.php");
+                exit;
+            }catch (DomainException $e) {
                 // Roll back if a business validation fails.
                 mysqli_rollback($conn);
 
