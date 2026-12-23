@@ -1,14 +1,15 @@
 <?php
-    
-    require_once './includes/functions.php';
-    require_once './includes/cart-functions.php';
-    
-    $currentPage = basename($_SERVER['PHP_SELF']);
-    $storename = "Online E-commerce Website";
 
-    $homeActive = ($currentPage === 'index.php') ? 'active' : '';
+require_once './includes/functions.php';
+require_once './includes/cart-functions.php';
+require_once './includes/auth-functions.php';
 
-    $productsActive = in_array($currentPage, ['products-db.php','product-details.php'], true) ? 'active' : '';
+$currentPage = basename($_SERVER['PHP_SELF']);
+$storename = "Online E-commerce Website";
+
+$homeActive = ($currentPage === 'index.php') ? 'active' : '';
+
+$productsActive = in_array($currentPage, ['products-db.php', 'product-details.php'], true) ? 'active' : '';
 
 
 ?>
@@ -26,7 +27,7 @@
             <!-- NAVIGATION CONTENT -->
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
                 <form class="d-flex me-3" action="index.php#products" method="get">
-                    <input class="form-control me-2" type="search" name="q" placeholder="Search Products" value="<?= htmlspecialchars((string)($_GET['q'] ?? ''),ENT_QUOTES,'UTF-8') ?>" aria-label="Search" />
+                    <input class="form-control me-2" type="search" name="q" placeholder="Search Products" value="<?= htmlspecialchars((string)($_GET['q'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" aria-label="Search" />
                     <button class="btn btn-outline-light" type="submit">Search</button>
                     <a href="index.php#products" class="btn btn-secondary ms-2">Clear</a>
                 </form>
@@ -44,6 +45,20 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="login.php">Login</a>
+                    </li>
+                    
+                    <li class="nav-item">
+                        <?php if (is_logged_in()): ?>
+                            <form method="POST" action="logout.php">
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="<?= htmlspecialchars(cart_csrf_token()) ?>">
+                                <button type="submit" class="btn btn-danger">
+                                    Logout
+                                </button>
+                            </form>
+                        <?php endif; ?>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="cart.php">

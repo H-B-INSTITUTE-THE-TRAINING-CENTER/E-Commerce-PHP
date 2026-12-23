@@ -1,10 +1,11 @@
 <?php
-    error_reporting(E_ALL);
-    ini_set('display_errors', '1');
+    // error_reporting(E_ALL);
+    // ini_set('display_errors', '1');
 
     require_once __DIR__ . '/config/database.php';
     require_once __DIR__ . '/includes/functions.php';
     require_once __DIR__ . '/includes/cart-functions.php';
+    require_once __DIR__.'/includes/auth-functions.php';
 
     // Retrieve cart from session.
     $cart = $_SESSION['cart'] ?? [];
@@ -12,7 +13,10 @@
     // Redirect if cart is empty.
     if (empty($cart)) {
         header("Location: cart.php");
+        exit;
     }
+
+    $user_id = current_user_id();
 
     // Initialize checkout variables.
     $cartProducts = [];
@@ -233,7 +237,7 @@
                         'product_name' => $product['name'],
                         'unit_price' => $unitPrice,
                         'quantity' => $quantity,
-                        'line_toal' => $lineTotal
+                        'line_total' => $lineTotal
                     ];
                 }
                     
@@ -268,6 +272,7 @@
                 $orderStatement = mysqli_prepare(
                     $conn,
                     "INSERT INTO orders (
+                        user_id,
                         order_number,
                         customer_name,
                         customer_email,
@@ -283,14 +288,15 @@
                         payment_method,
                         payment_status,
                         order_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    ) VALUES (?,?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 );
 
                 $paymentStatus = 'pending';
                 $orderStatus = 'pending';
 
                 mysqli_stmt_bind_param($orderStatement,
-                    "ssssssssddddsss",
+                    "issssssssddddsss",
+                    $user_id,
                     $orderNumber,
                     $name,
                     $email,
@@ -335,7 +341,7 @@
                     $itemName = $item['product_name'];
                     $itemPrice = $item['unit_price'];
                     $itemQuantity = $item['quantity'];
-                    $itemTotal = $item['line_toal'];
+                    $itemTotal = $item['line_total'];
 
                     mysqli_stmt_bind_param(
                         $itemStatement,

@@ -1,50 +1,52 @@
 <?php
-    error_reporting(E_ALL);
-    ini_set('display_errors', '1');
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
 
-    // declare(strict_types=1);
+// declare(strict_types=1);
 
-    require_once './config/database.php';
-    require_once './includes/functions.php';
-    require_once './includes/cart-functions.php';
+require_once './config/database.php';
+require_once './includes/functions.php';
+require_once './includes/cart-functions.php';
+require_once __DIR__ . '/includes/navbar.php';
 
-    $storename = "Online E-commerce Website";
+$storename = "Online E-commerce Website";
 
-    // Safe HTML output helper
+// Safe HTML output helper
 
-    if (!function_exists('e')) {
-        function e(string $value): string{
-            return htmlspecialchars((string)($value ?? ''),ENT_QUOTES,'UTF-8');
-        }
+if (!function_exists('e')) {
+    function e(string $value): string
+    {
+        return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
     }
+}
 
-    // Read and validate homepage filters
-    $serachTerm = trim((string)($_GET['q'] ?? ''));
-    $serachTerm = mb_substr($serachTerm,0,100);
+// Read and validate homepage filters
+$serachTerm = trim((string)($_GET['q'] ?? ''));
+$serachTerm = mb_substr($serachTerm, 0, 100);
 
-    $categoryId = filter_input(INPUT_GET,'category_id',FILTER_VALIDATE_INT);
-    if (!$categoryId || $categoryId < 1) {
-        $categoryId = null;
-    }
+$categoryId = filter_input(INPUT_GET, 'category_id', FILTER_VALIDATE_INT);
+if (!$categoryId || $categoryId < 1) {
+    $categoryId = null;
+}
 
-    // Load active categories from the database
-    $categorySQL = "
+// Load active categories from the database
+$categorySQL = "
     SELECT id, name
     FROM categories
     WHERE status = 1
     ORDER BY name ASC
     ";
 
-    $categoryResult = mysqli_query($conn,$categorySQL);
+$categoryResult = mysqli_query($conn, $categorySQL);
 
-    if (!$categoryResult) {
-        error_log('Category query failed: '.mysqli_error($conn));
-        http_response_code(500);
-        exit("Unable to load categories right now.");
-    }
+if (!$categoryResult) {
+    error_log('Category query failed: ' . mysqli_error($conn));
+    http_response_code(500);
+    exit("Unable to load categories right now.");
+}
 
-    // Load active products, optionally filtered by category and search term
-    $productSQL = "
+// Load active products, optionally filtered by category and search term
+$productSQL = "
         SELECT 
             p.id,
             p.name,
@@ -62,67 +64,67 @@
         WHERE p.status = 1
     ";
 
-    if($categoryId !== null){
-        $productSQL .= " AND p.category_id = ?";
-    }
+if ($categoryId !== null) {
+    $productSQL .= " AND p.category_id = ?";
+}
 
-    if ($serachTerm !== '') {
-        $productSQL .= "AND(
+if ($serachTerm !== '') {
+    $productSQL .= "AND(
             p.name LIKE ?
             OR p.description LIKE ?
             OR c.name LIKE ?
         )";
+}
+
+$productSQL .= "ORDER BY p.id DESC LIMIT 8";
+
+$productStmt = mysqli_prepare($conn, $productSQL);
+
+if (!$productStmt) {
+    error_log('Product prepared failed: ' . mysqli_error($conn));
+    http_response_code(500);
+    exit("Unable to load products right now.");
+}
+
+$searchLike = "%" . $serachTerm . "%";
+
+if ($categoryId !== null && $serachTerm !== '') {
+    mysqli_stmt_bind_param($productStmt, 'isss', $categoryId, $searchLike, $searchLike, $searchLike);
+} else if ($categoryId !== null) {
+    mysqli_stmt_bind_param($productStmt, "i", $categoryId);
+} else if ($serachTerm !== '') {
+    mysqli_stmt_bind_param($productStmt, 'sss', $searchLike, $searchLike, $searchLike);
+}
+
+if (!mysqli_stmt_execute($productStmt)) {
+    error_log("Product query failed: " . mysqli_stmt_error($productStmt));
+    http_response_code(500);
+    exit("Unable to load products right now");
+}
+
+$productResult = mysqli_stmt_get_result($productStmt);
+
+if (!$productResult) {
+    error_log("Could not retrieve product results: " . mysqli_stmt_error($productStmt));
+    http_response_code(500);
+    exit("Unable to load products right now.");
+}
+
+$selectedCategoryName = '';
+
+if ($categoryId !== null) {
+    $categoryLookup = mysqli_prepare($conn, "SELECT name FROM categories WHERE id = ? AND status = 1 LIMIT 1");
+    if ($categoryLookup) {
+        mysqli_stmt_bind_param($categoryLookup, 'i', $categoryId);
+        mysqli_stmt_execute($categoryLookup);
+        $categoryLookupResult = mysqli_stmt_get_result($categoryLookup);
+        $selectedCategory = mysqli_fetch_assoc($categoryLookupResult);
+        $selectedCategoryName = $selectedCategory['name'] ?? '';
+        mysqli_stmt_close($categoryLookup);
     }
+}
 
-    $productSQL .= "ORDER BY p.id DESC LIMIT 8";
-
-    $productStmt = mysqli_prepare($conn,$productSQL);
-
-    if(!$productStmt){
-        error_log('Product prepared failed: '.mysqli_error($conn));
-        http_response_code(500);
-        exit("Unable to load products right now.");
-    }
-
-    $searchLike = "%" . $serachTerm . "%";
-
-    if ($categoryId !== null && $serachTerm !== '') {
-        mysqli_stmt_bind_param($productStmt,'isss',$categoryId, $searchLike, $searchLike, $searchLike);
-    }else if($categoryId !== null){
-        mysqli_stmt_bind_param($productStmt,"i",$categoryId);
-    }else if($serachTerm !== ''){
-        mysqli_stmt_bind_param($productStmt,'sss',$searchLike,$searchLike,$searchLike);
-    }
-
-    if(!mysqli_stmt_execute($productStmt)){
-        error_log("Product query failed: ".mysqli_stmt_error($productStmt));
-        http_response_code(500);
-        exit("Unable to load products right now");
-    }
-
-    $productResult = mysqli_stmt_get_result($productStmt);
-
-    if (!$productResult) {
-        error_log("Could not retrieve product results: ".mysqli_stmt_error($productStmt));
-        http_response_code(500);
-        exit("Unable to load products right now.");
-    }
-
-    $selectedCategoryName = '';
-
-    if ($categoryId !== null) {
-        $categoryLookup = mysqli_prepare($conn,"SELECT name FROM categories WHERE id = ? AND status = 1 LIMIT 1");
-        if ($categoryLookup) {
-            mysqli_stmt_bind_param($categoryLookup,'i',$categoryId);
-            mysqli_stmt_execute($categoryLookup);
-            $categoryLookupResult = mysqli_stmt_get_result($categoryLookup);
-            $selectedCategory = mysqli_fetch_assoc($categoryLookupResult);
-            $selectedCategoryName = $selectedCategory['name'] ?? '';
-            mysqli_stmt_close($categoryLookup);
-        }
-    }
-
-    $pageTitle = $storename . ' | Shop Online';
+$pageTitle = $storename . ' | Shop Online';
 
 
 ?>
@@ -147,9 +149,7 @@
 </head>
 
 <body>
-    <header>
-        <?php require_once __DIR__.'/includes/navbar.php'; ?>
-    </header>
+   
     <main>
         <section class="hero">
             <div class="container">
@@ -173,7 +173,7 @@
                 </div>
             </div>
         </section>
-        
+
         <!-- CATEGORY SECTION -->
         <section class="py-5" id="categories">
             <div class="conatiner">
@@ -182,22 +182,22 @@
                     <p class="text-muted">Explore our popular categories</p>
                 </div>
                 <div class="row" g-4>
-                    <?php if (mysqli_num_rows($categoryResult) > 0):?> 
-                    <?php while($category = mysqli_fetch_assoc($categoryResult)): ?>
-                        <div class="col-6 col-md-4 col-lg-3">
-                            <div class="card category-card h-100 shadow-sm">
-                                <div class="card-body text-center d-flex flex-column">
-                                    <div class="display-5 mb-2" area-hidden="true">
-                                        🛍️
+                    <?php if (mysqli_num_rows($categoryResult) > 0): ?>
+                        <?php while ($category = mysqli_fetch_assoc($categoryResult)): ?>
+                            <div class="col-6 col-md-4 col-lg-3">
+                                <div class="card category-card h-100 shadow-sm">
+                                    <div class="card-body text-center d-flex flex-column">
+                                        <div class="display-5 mb-2" area-hidden="true">
+                                            🛍️
+                                        </div>
+                                        <h5 class="card-title">
+                                            <?= e($category['name']) ?>
+                                        </h5>
+                                        <a href="index.php?category_id=<?= (int)$category['id'] ?>#products" class="btn btn-outline-primary mt-auto">View Products</a>
                                     </div>
-                                    <h5 class="card-title">
-                                        <?= e($category['name']) ?>
-                                    </h5>
-                                    <a href="index.php?category_id=<?= (int)$category['id'] ?>#products" class="btn btn-outline-primary mt-auto">View Products</a>
                                 </div>
                             </div>
-                        </div>
-                    <?php endwhile; ?>
+                        <?php endwhile; ?>
                     <?php else: ?>
                         <div class="col-12">
                             <p class="text-center text-muted">
@@ -214,9 +214,9 @@
             <div class="container">
                 <div class="text-center mb-4">
                     <h2>
-                        <?php if($selectedCategoryName !== ''): ?>
+                        <?php if ($selectedCategoryName !== ''): ?>
                             <?= e($selectedCategoryName) ?>Products
-                        <?php elseif($serachTerm !== ''): ?>
+                        <?php elseif ($serachTerm !== ''): ?>
                             Search Results
                         <?php else: ?>
                             Featured Products
@@ -229,77 +229,76 @@
                             Explore our latest availabel products.
                         <?php endif; ?>
                     </p>
-                    <?php if($categoryId !== null || $serachTerm !== ''): ?>
+                    <?php if ($categoryId !== null || $serachTerm !== ''): ?>
                         <a href="index.php#products" class="btn btn-sm btn-outline-secondary">Clear Filters</a>
                     <?php endif ?>
                 </div>
                 <div class="row g-4">
-                    <?php if(mysqli_num_rows($productResult) > 0): ?>
-                    <?php while($product = mysqli_fetch_assoc($productResult)): ?>
+                    <?php if (mysqli_num_rows($productResult) > 0): ?>
+                        <?php while ($product = mysqli_fetch_assoc($productResult)): ?>
 
-                        <?php 
+                            <?php
                             $imageFilename = basename($product['image'] ?? '');
-                            $imageFile = __DIR__.'/uploads/products/' . $imageFilename;
+                            $imageFile = __DIR__ . '/uploads/products/' . $imageFilename;
 
                             $imageUrl = ($imageFilename !== '' && is_file($imageFile)) ? 'uploads/products/' . rawurlencode($imageFilename) : 'assets/images/no-image.png';
 
                             $finalPrice = calculateDiscountedPrice((float)$product['price'], (float)$product['discount']);
 
                             $inStock = (int)$product['stock'] > 0;
-                        ?>
-                        <div class="col-12 col-sm-6 col-lg-3">
-                            <div class="card product-card h-100 shadow-sm">
-                                <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="text-decoration-none">
-                                    <img
-                                        src="<?= e($imageUrl) ?>"
-                                        class="card-img-top product-image"
-                                        alt="<?= e($product['name']) ?>
-                                        loading = "lazy"
-                                        style="height: 220px; object-fit: contain; background: #fff;"
-                                    />
-                                </a>
-                                <div class="card-body d-flex flex-column">
-                                    <span class="badge bg-secondary align-self-start mb-2">
-                                        <?= e($product['category_name'] ?? 'Uncategorized') ?>
-                                    </span>
-                                    <h5 class="card-title">
-                                        <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="text-dark text-decoration-none">  
-                                            <?= e($product['name']) ?>
-                                        </a>
-                                    </h5>
-                                    <p class="card-text text-muted small">
-                                        <?= e(mb_strimwidth((string)($product['description'] ?? ''),0,90,'...')) ?>
-                                    </p>
-                                    <div class="mt-auto">
-                                        <?php if ((float)$product['discount'] > 0):?>
-                                            <p class="mb-1 text-muted">
-                                                <del><?= formatPrice($product['price']) ?></del>
-                                                <span class="badge bg-danger ms-1">
-                                                    <?= e($product['discount']) ?>% OFF
-                                                </span>
-                                            </p>
-                                        <?php endif; ?>
-                                    <h5 class="text-primary mb-2">
-                                        <?= formatPrice($finalPrice) ?>
-                                    </h5>
-                                    <?php if($inStock): ?>
-                                        <p class="text-success small mb-2">
-                                            In Stock (<?= (int)$product['stock'] ?> available)
+                            ?>
+                            <div class="col-12 col-sm-6 col-lg-3">
+                                <div class="card product-card h-100 shadow-sm">
+                                    <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="text-decoration-none">
+                                        <img
+                                            src="<?= e($imageUrl) ?>"
+                                            class="card-img-top product-image"
+                                            alt="<?= e($product['name']) ?>
+                                        loading = " lazy"
+                                            style="height: 220px; object-fit: contain; background: #fff;" />
+                                    </a>
+                                    <div class="card-body d-flex flex-column">
+                                        <span class="badge bg-secondary align-self-start mb-2">
+                                            <?= e($product['category_name'] ?? 'Uncategorized') ?>
+                                        </span>
+                                        <h5 class="card-title">
+                                            <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="text-dark text-decoration-none">
+                                                <?= e($product['name']) ?>
+                                            </a>
+                                        </h5>
+                                        <p class="card-text text-muted small">
+                                            <?= e(mb_strimwidth((string)($product['description'] ?? ''), 0, 90, '...')) ?>
                                         </p>
-                                        <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="btn btn-primary w-100">
-                                            View Details
-                                        </a>
-                                    <?php else: ?>
-                                        <p class="text-danger small mb-2">Out of Stock</p>
-                                        <button type="button" class="btn btn-secondary w-100" disabled>Out of Stock</button>
-                                    <?php endif; ?> 
-                                    </div>
-                                    
-                                </div>
-                            </div>
+                                        <div class="mt-auto">
+                                            <?php if ((float)$product['discount'] > 0): ?>
+                                                <p class="mb-1 text-muted">
+                                                    <del><?= formatPrice($product['price']) ?></del>
+                                                    <span class="badge bg-danger ms-1">
+                                                        <?= e($product['discount']) ?>% OFF
+                                                    </span>
+                                                </p>
+                                            <?php endif; ?>
+                                            <h5 class="text-primary mb-2">
+                                                <?= formatPrice($finalPrice) ?>
+                                            </h5>
+                                            <?php if ($inStock): ?>
+                                                <p class="text-success small mb-2">
+                                                    In Stock (<?= (int)$product['stock'] ?> available)
+                                                </p>
+                                                <a href="product-details.php?id=<?= (int)$product['id'] ?>" class="btn btn-primary w-100">
+                                                    View Details
+                                                </a>
+                                            <?php else: ?>
+                                                <p class="text-danger small mb-2">Out of Stock</p>
+                                                <button type="button" class="btn btn-secondary w-100" disabled>Out of Stock</button>
+                                            <?php endif; ?>
+                                        </div>
 
-                        </div>
-                    <?php endwhile; ?>
+                                    </div>
+                                </div>
+
+                            </div>
+                        <?php endwhile; ?>
                     <?php else: ?>
                         <div class="col-12">
                             <div class="alert alert-info text-center">
@@ -320,7 +319,7 @@
                 </div>
             </div>
         </section>
-                
+
         <!-- PROMOTIONAL SECTION -->
         <section class="offer-section py-5">
             <div class="container text-center">
@@ -374,10 +373,11 @@
         src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
         crossorigin="anonymous"></script>
-    
+
     <script src="assets/js/script.js"></script>
 
     <?php mysqli_stmt_close($productStmt) ?>
+
 </body>
 
 </html>
